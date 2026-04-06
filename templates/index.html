@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Guess the Number</title>
+<style>
+body{
+font-family:Arial;
+background:black;
+color:white;
+text-align:center;
+}
+.card{
+background:rgba(0,0,0,0.9);
+width:420px;
+margin:auto;
+padding:30px;
+margin-top:70px;
+border-radius:15px;
+box-shadow:0 0 20px white;
+}
+h1{
+color:white;
+}
+button{
+padding:10px 20px;
+border:none;
+background:white;
+font-size:16px;
+border-radius:10px;
+cursor:pointer;
+}
+button:hover{
+background:gray;
+}
+input{
+padding:10px;
+border-radius:8px;
+border:none;
+text-align:center;
+}
+.result{
+font-size:22px;
+margin-top:15px;
+}
+.lives{
+color:red;
+font-size:20px;
+}
+</style>
+</head>
+<body>
+
+<div class="card">
+<h1>🎯 Guess the Number</h1>
+
+<div id="menu">
+<button onclick="createRoom()">Create Room</button>
+<br><br>
+<input id="roomCode" placeholder="Enter Room Code">
+<button onclick="joinRoom()">Join Room</button>
+<p id="roomDisplay"></p>
+</div>
+
+<div id="setter" style="display:none">
+<h3>Set Secret Number (1 - 100)</h3>
+<input id="secret" type="number" min="1" max="100">
+<br><br>
+<button onclick="setNumber()">Lock Number 🔒</button>
+</div>
+
+<div id="guesser" style="display:none">
+<h3>Guess the Number (1 - 100)</h3>
+<p class="lives">Lives: <span id="lives">10</span></p>
+<input id="guess" type="number" min="1" max="100">
+<br><br>
+<button onclick="makeGuess()">Guess 🎲</button>
+<div class="result" id="result"></div>
+<br>
+<button id="returnBtn" style="display:none" onclick="goBack()">⬅ Return</button>
+</div>
+
+</div>
+
+<script>
+let room = ""
+
+function goBack(){
+location.reload()
+}
+
+async function createRoom(){
+let res = await fetch("/create_room",{method:"POST"})
+let data = await res.json()
+room = data.room
+document.getElementById("roomDisplay").innerHTML = "Room Code: "+room
+document.getElementById("setter").style.display="block"
+}
+
+async function joinRoom(){
+room = document.getElementById("roomCode").value
+let res = await fetch("/join_room",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({room:room})
+})
+let data = await res.json()
+if(data.status=="joined"){
+document.getElementById("menu").style.display="none"
+document.getElementById("guesser").style.display="block"
+}else{
+alert("Room not found or full")
+}
+}
+
+async function setNumber(){
+let num = document.getElementById("secret").value
+if(num < 1 || num > 100){
+alert("Number must be between 1 and 100")
+return
+}
+await fetch("/set_number",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({room:room,number:num})
+})
+document.getElementById("setter").style.display="none"
+alert("Number locked. Player 2 guesses!")
+}
+
+async function makeGuess(){
+let guess = document.getElementById("guess").value
+if(guess < 1 || guess > 100){
+alert("Guess must be between 1 and 100")
+return
+}
+let res = await fetch("/guess",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({room:room,guess:guess})
+})
+let data = await res.json()
+document.getElementById("lives").innerText = data.lives
+
+if(data.result=="higher")
+document.getElementById("result").innerHTML="🔺 Higher!"
+
+else if(data.result=="lower")
+document.getElementById("result").innerHTML="🔻 Lower!"
+
+else if(data.result=="correct"){
+document.getElementById("result").innerHTML="🎉 Correct! Number was "+data.number
+document.getElementById("returnBtn").style.display="inline-block"
+}
+
+else if(data.result=="lost"){
+document.getElementById("result").innerHTML="💀 Out of lives! Number was "+data.number
+document.getElementById("returnBtn").style.display="inline-block"
+}
+}
+</script>
+
+</body>
+</html>
